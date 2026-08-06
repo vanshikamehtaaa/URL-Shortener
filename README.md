@@ -18,7 +18,7 @@ A clean, fast, and responsive web application built with **Flask (Python)** and 
 
 - **Backend**: Python, Flask, Flask-SQLAlchemy
 - **Database**: SQLite
-- **Frontend**: HTML5, Bootstrap 5 (CSS)
+- **Frontend**: HTML5,CSS
 
 ---
 
