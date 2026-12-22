@@ -18,72 +18,50 @@
             URL Shortener
         </h2>
 
-        <!-- Flash Messages -->
-
-        {% with messages = get_flashed_messages() %}
-            {% if messages %}
-                {% for message in messages %}
-
-                    <div class="alert alert-info">
-                        {{ message }}
-                    </div>
-
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
+        <!-- Status Message -->
+        <div id="alertBox" class="alert d-none" role="alert"></div>
 
         <!-- Form -->
-
-        <form method="POST">
-
+        <form id="shortenForm">
             <div class="mb-3">
-
                 <input
                     type="text"
-                    name="long_url"
+                    id="longUrl"
                     class="form-control form-control-lg"
                     placeholder="Enter your URL"
                     required>
-
             </div>
 
-            <button class="btn btn-primary btn-lg w-100">
+            <button type="submit" class="btn btn-primary btn-lg w-100">
                 Generate Short URL
             </button>
-
         </form>
 
         <!-- Short URL Result -->
+        <div id="resultSection" class="d-none">
+            <hr class="my-4">
 
-        {% if short_url and url_obj %}
+            <div>
+                <h5>Your Short URL</h5>
 
-        <hr class="my-4">
+                <div class="mb-3">
+                    <input
+                        type="text"
+                        id="shortUrlOutput"
+                        class="form-control form-control-lg"
+                        readonly>
+                </div>
 
-        <div>
-            <h5>Your Short URL</h5>
-
-            <div class="mb-3">
-                <input
-                    type="text"
-                    class="form-control form-control-lg"
-                    value="{{ short_url }}"
-                    readonly>
-            </div>
-
-            <div class="mt-2">
-                <span class="badge bg-primary fs-6 p-2">
-                    📊 Total Clicks: {{ url_obj.click_count }}
-                </span>
+                <div class="mt-2">
+                    <span id="clickBadge" class="badge bg-primary fs-6 p-2"></span>
+                </div>
             </div>
         </div>
-
-        {% endif %}
 
     </div>
 
     <!-- All Shortened URLs Dashboard Table -->
-    {% if all_urls %}
-    <div class="card shadow p-4">
+    <div id="urlsCard" class="card shadow p-4 d-none">
         <h4 class="mb-3">All Shortened URLs</h4>
         <div class="table-responsive">
             <table class="table table-hover align-middle">
@@ -95,36 +73,127 @@
                         <th>Created</th>
                     </tr>
                 </thead>
-                <tbody>
-                    {% for item in all_urls %}
-                    <tr>
-                        <td style="max-width: 300px;" class="text-truncate">
-                            <a href="{{ item.long_url }}" target="_blank" title="{{ item.long_url }}">
-                                {{ item.long_url }}
-                            </a>
-                        </td>
-                        <td>
-                            <a href="{{ request.host_url + item.short_code }}" target="_blank" class="fw-bold">
-                                {{ request.host_url + item.short_code }}
-                            </a>
-                        </td>
-                        <td>
-                            <span class="badge bg-info text-dark fs-6">
-                                {{ item.click_count }} {{ 'click' if item.click_count == 1 else 'clicks' }}
-                            </span>
-                        </td>
-                        <td class="small text-muted">
-                            {{ item.created_at.strftime('%Y-%m-%d %H:%M') }}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
+                <tbody id="urlsTableBody"></tbody>
             </table>
         </div>
     </div>
-    {% endif %}
 
 </div>
+
+<script>
+    const form = document.getElementById("shortenForm");
+    const submitBtn = form.querySelector("button[type='submit']");
+    const longUrlInput = document.getElementById("longUrl");
+    const alertBox = document.getElementById("alertBox");
+    const resultSection = document.getElementById("resultSection");
+    const shortUrlOutput = document.getElementById("shortUrlOutput");
+    const clickBadge = document.getElementById("clickBadge");
+    const urlsCard = document.getElementById("urlsCard");
+    const urlsTableBody = document.getElementById("urlsTableBody");
+
+    function showAlert(message, type = "info") {
+        alertBox.textContent = message;
+        alertBox.className = `alert alert-${type}`;
+    }
+
+    async function loadUrls() {
+        try {
+            const res = await fetch("/api/urls");
+            if (!res.ok) {
+                showAlert("Failed to load shortened URLs", "danger");
+                return;
+            }
+
+            const urls = await res.json();
+            urlsTableBody.innerHTML = "";
+
+            if (!urls.length) {
+                urlsCard.classList.add("d-none");
+                return;
+            }
+
+            urlsCard.classList.remove("d-none");
+
+            urls.forEach((item) => {
+                if (shortUrlOutput.value === item.short_url) {
+                    clickBadge.textContent = `📊 Total Clicks: ${item.click_count}`;
+                }
+
+                const row = document.createElement("tr");
+
+                const origCell = document.createElement("td");
+                origCell.style.maxWidth = "300px";
+                origCell.className = "text-truncate";
+                const origLink = document.createElement("a");
+                origLink.href = item.long_url;
+                origLink.target = "_blank";
+                origLink.rel = "noopener noreferrer";
+                origLink.title = item.long_url;
+                origLink.textContent = item.long_url;
+                origCell.appendChild(origLink);
+
+                const shortCell = document.createElement("td");
+                const shortLink = document.createElement("a");
+                shortLink.href = item.short_url;
+                shortLink.target = "_blank";
+                shortLink.rel = "noopener noreferrer";
+                shortLink.className = "fw-bold";
+                shortLink.textContent = item.short_url;
+                shortCell.appendChild(shortLink);
+
+                const clickCell = document.createElement("td");
+                const badge = document.createElement("span");
+                badge.className = "badge bg-info text-dark fs-6";
+                badge.textContent = `${item.click_count} ${item.click_count === 1 ? "click" : "clicks"}`;
+                clickCell.appendChild(badge);
+
+                const createdCell = document.createElement("td");
+                createdCell.className = "small text-muted";
+                createdCell.textContent = item.created_at;
+
+                row.append(origCell, shortCell, clickCell, createdCell);
+                urlsTableBody.appendChild(row);
+            });
+        } catch (err) {
+            showAlert("Unable to reach server", "danger");
+        }
+    }
+
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        submitBtn.disabled = true;
+
+        try {
+            const res = await fetch("/api/urls", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ long_url: longUrlInput.value }),
+            });
+
+            const contentType = res.headers.get("content-type") || "";
+            const data = contentType.includes("application/json") ? await res.json() : {};
+
+            if (!res.ok) {
+                showAlert(data.error || "Something went wrong", "danger");
+                return;
+            }
+
+            showAlert(data.message, res.status === 201 ? "success" : "info");
+            shortUrlOutput.value = data.url.short_url;
+            clickBadge.textContent = `📊 Total Clicks: ${data.url.click_count}`;
+            resultSection.classList.remove("d-none");
+            longUrlInput.value = "";
+            loadUrls();
+        } catch (err) {
+            showAlert("Unable to reach server", "danger");
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+
+    window.addEventListener("focus", loadUrls);
+    loadUrls();
+</script>
 
 </body>
 </html>
